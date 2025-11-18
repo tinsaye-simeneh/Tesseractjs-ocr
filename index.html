@@ -1,0 +1,588 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Receipt OCR - Tesseract.js</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .container {
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            padding: 40px;
+            max-width: 800px;
+            width: 100%;
+        }
+
+        h1 {
+            color: #333;
+            text-align: center;
+            margin-bottom: 30px;
+            font-size: 2em;
+        }
+
+        .upload-area {
+            border: 3px dashed #667eea;
+            border-radius: 15px;
+            padding: 40px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            background: #f8f9ff;
+            margin-bottom: 20px;
+        }
+
+        .upload-area:hover {
+            border-color: #764ba2;
+            background: #f0f2ff;
+        }
+
+        .upload-area.dragover {
+            border-color: #764ba2;
+            background: #e8ebff;
+            transform: scale(1.02);
+        }
+
+        .upload-icon {
+            font-size: 48px;
+            margin-bottom: 15px;
+        }
+
+        .upload-text {
+            color: #666;
+            font-size: 1.1em;
+            margin-bottom: 10px;
+        }
+
+        .file-input {
+            display: none;
+        }
+
+        .btn {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 12px 30px;
+            border-radius: 25px;
+            cursor: pointer;
+            font-size: 1em;
+            font-weight: 600;
+            transition: transform 0.2s ease;
+            margin-top: 10px;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+        }
+
+        .btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .preview-section {
+            margin-top: 30px;
+            display: none;
+        }
+
+        .preview-section.active {
+            display: block;
+        }
+
+        .image-preview {
+            max-width: 100%;
+            max-height: 300px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
+        }
+
+        .processing {
+            text-align: center;
+            padding: 20px;
+            color: #667eea;
+            font-weight: 600;
+        }
+
+        .progress-bar {
+            width: 100%;
+            height: 8px;
+            background: #e0e0e0;
+            border-radius: 4px;
+            overflow: hidden;
+            margin-top: 10px;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #667eea 0%, #764ba2 100%);
+            width: 0%;
+            transition: width 0.3s ease;
+        }
+
+        .results {
+            margin-top: 30px;
+            padding: 20px;
+            background: #f8f9ff;
+            border-radius: 10px;
+            border-left: 4px solid #667eea;
+        }
+
+        .results h2 {
+            color: #333;
+            margin-bottom: 15px;
+            font-size: 1.5em;
+        }
+
+        .results-text {
+            background: white;
+            padding: 15px;
+            border-radius: 8px;
+            white-space: pre-wrap;
+            font-family: 'Courier New', monospace;
+            font-size: 0.9em;
+            line-height: 1.6;
+            color: #333;
+            max-height: 400px;
+            overflow-y: auto;
+        }
+
+        .error {
+            color: #e74c3c;
+            background: #ffeaea;
+            padding: 15px;
+            border-radius: 8px;
+            margin-top: 20px;
+            border-left: 4px solid #e74c3c;
+        }
+
+        .receipt-info {
+            margin-top: 20px;
+            padding: 15px;
+            background: #e8f5e9;
+            border-radius: 8px;
+            border-left: 4px solid #4caf50;
+        }
+
+        .receipt-info h3 {
+            color: #2e7d32;
+            margin-bottom: 10px;
+        }
+
+        .info-item {
+            margin: 8px 0;
+            color: #1b5e20;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🧾 Receipt OCR Scanner</h1>
+        
+        <div class="upload-area" id="uploadArea">
+            <div class="upload-icon">📤</div>
+            <div class="upload-text">Click to upload or drag and drop</div>
+            <div style="color: #999; font-size: 0.9em;">Supports: JPG, PNG, GIF, WebP</div>
+            <input type="file" id="fileInput" class="file-input" accept="image/*">
+        </div>
+
+        <div class="preview-section" id="previewSection">
+            <img id="imagePreview" class="image-preview" alt="Preview">
+            <div style="text-align: center;">
+                <button class="btn" id="processBtn">Process Receipt</button>
+            </div>
+        </div>
+
+        <div id="processing" style="display: none;">
+            <div class="processing">
+                <div>Processing image with OCR...</div>
+                <div class="progress-bar">
+                    <div class="progress-fill" id="progressFill"></div>
+                </div>
+                <div id="progressText" style="margin-top: 10px; color: #666; font-size: 0.9em;"></div>
+            </div>
+        </div>
+
+        <div id="results"></div>
+    </div>
+
+    <!-- Tesseract.js from CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+    
+    <script>
+        const uploadArea = document.getElementById('uploadArea');
+        const fileInput = document.getElementById('fileInput');
+        const previewSection = document.getElementById('previewSection');
+        const imagePreview = document.getElementById('imagePreview');
+        const processBtn = document.getElementById('processBtn');
+        const processing = document.getElementById('processing');
+        const results = document.getElementById('results');
+        const progressFill = document.getElementById('progressFill');
+        const progressText = document.getElementById('progressText');
+
+        let selectedFile = null;
+
+        // Click to upload
+        uploadArea.addEventListener('click', () => {
+            fileInput.click();
+        });
+
+        // Drag and drop
+        uploadArea.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            uploadArea.classList.add('dragover');
+        });
+
+        uploadArea.addEventListener('dragleave', () => {
+            uploadArea.classList.remove('dragover');
+        });
+
+        uploadArea.addEventListener('drop', (e) => {
+            e.preventDefault();
+            uploadArea.classList.remove('dragover');
+            const file = e.dataTransfer.files[0];
+            if (file && file.type.startsWith('image/')) {
+                handleFile(file);
+            }
+        });
+
+        // File input change
+        fileInput.addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (file) {
+                handleFile(file);
+            }
+        });
+
+        function handleFile(file) {
+            selectedFile = file;
+            const reader = new FileReader();
+            
+            reader.onload = (e) => {
+                imagePreview.src = e.target.result;
+                previewSection.classList.add('active');
+                results.innerHTML = '';
+                processing.style.display = 'none';
+            };
+            
+            reader.readAsDataURL(file);
+        }
+
+        // Process button click
+        processBtn.addEventListener('click', async () => {
+            if (!selectedFile) return;
+
+            processBtn.disabled = true;
+            processing.style.display = 'block';
+            results.innerHTML = '';
+            progressFill.style.width = '0%';
+
+            try {
+                const { data: { text }, progress } = await Tesseract.recognize(
+                    selectedFile,
+                    'eng',
+                    {
+                        logger: (m) => {
+                            if (m.status === 'recognizing text') {
+                                const progressPercent = Math.round(m.progress * 100);
+                                progressFill.style.width = progressPercent + '%';
+                                progressText.textContent = `Progress: ${progressPercent}%`;
+                            }
+                        }
+                    }
+                );
+
+                progressFill.style.width = '100%';
+                progressText.textContent = 'Complete!';
+
+                // Display results
+                displayResults(text);
+
+            } catch (error) {
+                results.innerHTML = `<div class="error">Error processing image: ${error.message}</div>`;
+            } finally {
+                processBtn.disabled = false;
+                setTimeout(() => {
+                    processing.style.display = 'none';
+                }, 500);
+            }
+        });
+
+        function displayResults(text) {
+            const extractedText = text.trim();
+            
+            if (!extractedText) {
+                results.innerHTML = '<div class="error">No text could be extracted from the image. Please try a clearer image.</div>';
+                return;
+            }
+
+            // Try to extract receipt information
+            const receiptInfo = extractReceiptInfo(extractedText);
+
+            let html = '<div class="results">';
+            html += '<h2>📄 Extracted Text</h2>';
+            html += `<div class="results-text">${extractedText}</div>`;
+            
+            if (receiptInfo.hasInfo) {
+                html += '<div class="receipt-info">';
+                html += '<h3>💰 Receipt Information</h3>';
+                
+                if (receiptInfo.transactionId) {
+                    html += `<div class="info-item"><strong>Transaction ID:</strong> ${receiptInfo.transactionId}</div>`;
+                }
+                
+                if (receiptInfo.date) {
+                    html += `<div class="info-item"><strong>Date:</strong> ${receiptInfo.date}</div>`;
+                }
+                
+                if (receiptInfo.dates && receiptInfo.dates.length > 1) {
+                    html += `<div class="info-item"><strong>All Dates Found:</strong> ${receiptInfo.dates.join(', ')}</div>`;
+                }
+                
+                if (receiptInfo.amount) {
+                    const amountDisplay = receiptInfo.currency 
+                        ? `${receiptInfo.currency} ${receiptInfo.amount}` 
+                        : receiptInfo.amount;
+                    html += `<div class="info-item"><strong>Amount:</strong> ${amountDisplay}</div>`;
+                }
+                
+                if (receiptInfo.bankName) {
+                    html += `<div class="info-item"><strong>Bank Name:</strong> ${receiptInfo.bankName}</div>`;
+                }
+                
+                if (receiptInfo.recipientName) {
+                    html += `<div class="info-item"><strong>Recipient Name:</strong> ${receiptInfo.recipientName}</div>`;
+                }
+                
+                if (receiptInfo.items.length > 0) {
+                    html += `<div class="info-item"><strong>Items found:</strong> ${receiptInfo.items.length}</div>`;
+                }
+                
+                html += '</div>';
+            }
+            
+            html += '</div>';
+            results.innerHTML = html;
+        }
+
+        function extractReceiptInfo(text) {
+            const info = {
+                hasInfo: false,
+                transactionId: null,
+                date: null,
+                dates: [], // All date patterns found
+                amount: null,
+                currency: null,
+                bankName: null,
+                recipientName: null,
+                items: []
+            };
+
+            const lines = text.split('\n').map(line => line.trim()).filter(line => line.length > 0);
+            const fullText = text;
+
+            // Extract Transaction ID (Reference Number, Transaction Number, Txn ID, etc.)
+            const transactionPatterns = [
+                /(?:transaction|txn|ref|reference|id|transaction\s*id)[\s:]*([A-Z0-9]{6,20})/i,
+                /(?:transaction|txn|ref|reference|id)[\s:]*([A-Z]{2,4}\d{6,12})/i,
+                /(?:ref|reference)[\s#:]*([A-Z0-9\-]{8,25})/i,
+                /(?:transaction\s*number|txn\s*no)[\s:]*([A-Z0-9]{8,20})/i,
+                /\b([A-Z]{2,4}\d{10,20})\b/, // Pattern like ABC1234567890
+                /\b(\d{12,20})\b/ // Long numeric IDs
+            ];
+
+            for (const pattern of transactionPatterns) {
+                const match = fullText.match(pattern);
+                if (match && match[1]) {
+                    info.transactionId = match[1].trim();
+                    info.hasInfo = true;
+                    break;
+                }
+            }
+
+            // Extract Date Patterns (multiple formats)
+            const datePatterns = [
+                // MM/DD/YYYY or DD/MM/YYYY
+                /\b(\d{1,2}[\/\-]\d{1,2}[\/\-]\d{2,4})\b/,
+                // YYYY-MM-DD or YYYY/MM/DD
+                /\b(\d{4}[\/\-]\d{1,2}[\/\-]\d{1,2})\b/,
+                // Month name formats
+                /\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[\s,]+?\d{1,2},?\s+?\d{4}\b/i,
+                // DD Month YYYY
+                /\b\d{1,2}\s+(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[\s,]+?\d{4}\b/i,
+                // ISO format
+                /\b(\d{4}-\d{2}-\d{2})\b/,
+                // Time with date
+                /\b(\d{1,2}[\/\-]\d{1,2}[\/\-]\d{2,4})\s+\d{1,2}:\d{2}(?::\d{2})?\b/
+            ];
+
+            const foundDates = new Set();
+            for (const pattern of datePatterns) {
+                const matches = fullText.matchAll(new RegExp(pattern.source, 'gi'));
+                for (const match of matches) {
+                    if (match[1] || match[0]) {
+                        foundDates.add(match[1] || match[0]);
+                    }
+                }
+            }
+            info.dates = Array.from(foundDates);
+            if (info.dates.length > 0) {
+                info.date = info.dates[0]; // Primary date
+                info.hasInfo = true;
+            }
+
+            // Extract Amount with Currency
+            const currencySymbols = {
+                '$': 'USD',
+                '€': 'EUR',
+                '£': 'GBP',
+                '¥': 'JPY',
+                '₹': 'INR',
+                '₽': 'RUB',
+                '₦': 'NGN',
+                'R': 'ZAR'
+            };
+
+            const amountPatterns = [
+                // Currency symbol before amount
+                /([$€£¥₹₽₦])\s*(\d{1,3}(?:[,\s]\d{3})*(?:\.\d{2})?)/,
+                // Amount with currency code
+                /(\d{1,3}(?:[,\s]\d{3})*(?:\.\d{2})?)\s*(USD|EUR|GBP|JPY|INR|RUB|NGN|ZAR|CAD|AUD)/i,
+                // Total/Amount keywords with currency
+                /(?:total|amount|sum|paid|balance)[\s:]*([$€£¥₹₽₦])\s*(\d{1,3}(?:[,\s]\d{3})*(?:\.\d{2})?)/i,
+                /(?:total|amount|sum|paid|balance)[\s:]*(\d{1,3}(?:[,\s]\d{3})*(?:\.\d{2})?)\s*(USD|EUR|GBP|JPY|INR|RUB|NGN|ZAR|CAD|AUD)/i,
+                // Simple currency patterns
+                /\b([$€£¥₹₽₦])\s*(\d+\.\d{2})\b/,
+                // Amount followed by currency code
+                /\b(\d{1,3}(?:[,\s]\d{3})*(?:\.\d{2})?)\s*(USD|EUR|GBP|JPY|INR|RUB|NGN|ZAR|CAD|AUD)\b/i
+            ];
+
+            for (const pattern of amountPatterns) {
+                const match = fullText.match(pattern);
+                if (match) {
+                    if (match[1] && currencySymbols[match[1]]) {
+                        info.currency = currencySymbols[match[1]];
+                        info.amount = match[2] || match[0].replace(match[1], '').trim();
+                    } else if (match[2] && /USD|EUR|GBP|JPY|INR|RUB|NGN|ZAR|CAD|AUD/i.test(match[2])) {
+                        info.currency = match[2].toUpperCase();
+                        info.amount = match[1];
+                    } else if (match[1] && /^\d/.test(match[1])) {
+                        info.amount = match[1];
+                        info.currency = match[2] ? match[2].toUpperCase() : 'USD'; // Default
+                    }
+                    if (info.amount) {
+                        info.hasInfo = true;
+                        break;
+                    }
+                }
+            }
+
+            // Extract Bank Name
+            const bankNames = [
+                'Chase', 'Bank of America', 'Wells Fargo', 'Citibank', 'Citi', 'US Bank',
+                'PNC', 'Capital One', 'TD Bank', 'HSBC', 'Barclays', 'Santander',
+                'American Express', 'Amex', 'JPMorgan', 'Goldman Sachs', 'Morgan Stanley',
+                'First National', 'Regions Bank', 'BB&T', 'SunTrust', 'KeyBank',
+                'Standard Chartered', 'Deutsche Bank', 'Credit Suisse', 'UBS',
+                'Commonwealth Bank', 'ANZ', 'Westpac', 'NAB', 'RBC', 'Scotiabank',
+                'ICICI', 'HDFC', 'SBI', 'Axis Bank', 'Kotak Mahindra', 'Punjab National Bank'
+            ];
+
+            for (const bankName of bankNames) {
+                const regex = new RegExp(`\\b${bankName.replace(/\s+/g, '\\s+')}\\b`, 'i');
+                if (regex.test(fullText)) {
+                    info.bankName = bankName;
+                    info.hasInfo = true;
+                    break;
+                }
+            }
+
+            // Also check for generic bank patterns
+            if (!info.bankName) {
+                const bankPatterns = [
+                    /([A-Z][a-z]+(?:\s+[A-Z][a-z]+)*)\s+(?:Bank|Bancorp|Financial|Trust)/i,
+                    /(?:Bank\s+of\s+)([A-Z][a-z]+(?:\s+[A-Z][a-z]+)*)/i
+                ];
+                for (const pattern of bankPatterns) {
+                    const match = fullText.match(pattern);
+                    if (match && match[1] && match[1].length > 2) {
+                        info.bankName = match[0].trim();
+                        info.hasInfo = true;
+                        break;
+                    }
+                }
+            }
+
+            // Extract Recipient Name
+            const recipientPatterns = [
+                /(?:to|pay\s+to|recipient|beneficiary|payee|paid\s+to)[\s:]+([A-Z][a-z]+(?:\s+[A-Z][a-z]+)*)/i,
+                /(?:to|pay\s+to|recipient|beneficiary|payee)[\s:]+([A-Z][A-Z\s]+)/,
+                /(?:name|account\s+name|beneficiary\s+name)[\s:]+([A-Z][a-z]+(?:\s+[A-Z][a-z]+)*)/i
+            ];
+
+            for (const pattern of recipientPatterns) {
+                const match = fullText.match(pattern);
+                if (match && match[1]) {
+                    const name = match[1].trim();
+                    // Filter out common false positives
+                    if (name.length > 2 && name.length < 50 && 
+                        !/^(Total|Amount|Date|Transaction|Ref|Bank)$/i.test(name)) {
+                        info.recipientName = name;
+                        info.hasInfo = true;
+                        break;
+                    }
+                }
+            }
+
+            // If no explicit recipient pattern, look for capitalized names (common in receipts)
+            if (!info.recipientName) {
+                for (const line of lines) {
+                    // Look for lines with capitalized words that might be names
+                    const nameMatch = line.match(/^([A-Z][a-z]+(?:\s+[A-Z][a-z]+){1,3})$/);
+                    if (nameMatch && nameMatch[1].length > 5 && nameMatch[1].length < 40) {
+                        // Avoid common receipt headers
+                        if (!/^(Total|Amount|Date|Transaction|Reference|Bank|Payment|Receipt)$/i.test(nameMatch[1])) {
+                            info.recipientName = nameMatch[1];
+                            info.hasInfo = true;
+                            break;
+                        }
+                    }
+                }
+            }
+
+            // Extract items (lines that might be items - simple heuristic)
+            lines.forEach(line => {
+                // Look for lines that might be items (contain numbers and text)
+                if (/\d/.test(line) && line.length > 5 && line.length < 50 && 
+                    !/^(Total|Amount|Date|Transaction|Reference|Bank)$/i.test(line)) {
+                    info.items.push(line);
+                }
+            });
+
+            if (info.items.length > 0) {
+                info.hasInfo = true;
+            }
+
+            return info;
+        }
+    </script>
+</body>
+</html>
+
